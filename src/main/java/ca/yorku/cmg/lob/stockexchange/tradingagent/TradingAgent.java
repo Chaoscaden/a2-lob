@@ -5,7 +5,7 @@ import ca.yorku.cmg.lob.stockexchange.events.Event;
 import ca.yorku.cmg.lob.stockexchange.events.NewsBoard;
 import ca.yorku.cmg.lob.trader.Trader;
 
-public abstract class TradingAgent {
+public abstract class TradingAgent implements INewsObserver {
 	protected Trader t;
 	protected StockExchange exc;
 	protected NewsBoard news;
@@ -15,10 +15,16 @@ public abstract class TradingAgent {
 		this.t = t;
 		this.exc = e;
 		this.news = n;
+		this.news.registerObserver(this);
 	}
 
 	public void setStrategy(ITradingStrategy strategy) {
 		this.strategy = strategy;
+	}
+
+	@Override
+	public void update(Event e) {
+		examineEvent(e);
 	}
 
 	public void timeAdvancedTo(long time) {

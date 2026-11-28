@@ -15,8 +15,8 @@ import ca.yorku.cmg.lob.security.Security;
 import ca.yorku.cmg.lob.security.SecurityList;
 import ca.yorku.cmg.lob.stockexchange.events.NewsBoard;
 import ca.yorku.cmg.lob.stockexchange.tradingagent.TradingAgent;
-import ca.yorku.cmg.lob.stockexchange.tradingagent.TradingAgentAggressive;
-import ca.yorku.cmg.lob.stockexchange.tradingagent.TradingAgentConservative;
+import ca.yorku.cmg.lob.stockexchange.tradingagent.AbstractTradingAgentFactory;
+import ca.yorku.cmg.lob.stockexchange.tradingagent.TradingAgentFactory;
 import ca.yorku.cmg.lob.trader.Trader;
 import ca.yorku.cmg.lob.trader.TraderInstitutional;
 import ca.yorku.cmg.lob.trader.TraderRetail;
@@ -29,6 +29,8 @@ public class StockExchange {
 
 		private Orderbook book;
 		private NewsBoard newsDesk;
+		private AbstractTradingAgentFactory agentFactory = new TradingAgentFactory();
+
 		
 		private SecurityList securities = new SecurityList();
 		private AccountsList accounts = new AccountsList();
@@ -156,46 +158,42 @@ public class StockExchange {
 	     * @param path the path to the accounts list file
 	     */
 		public void readAccountsListFromFile(String path) {
-		    try (BufferedReader br = new BufferedReader(new FileReader(path))) {
-	            String line;
-	            boolean isFirstLine = true; // Skip header
+			try (BufferedReader br = new BufferedReader(new FileReader(path))) {
+				String line;
+				boolean isFirstLine = true; // Skip header
 
-	            while ((line = br.readLine()) != null) {
-	                if (isFirstLine) {
-	                    isFirstLine = false;
-	                    continue;
-	                }
-	                String[] parts = line.split(",", -1); // Split by comma
-	                if (parts.length >= 5) {
-	                    String traderTitle = parts[0].trim();
-	                    String traderType = parts[1].trim();
-	                    String accType = parts[2].trim();
-	                    long initBalance = Long.parseLong(parts[3].trim());
-	                    String tradingStyle = parts[4].trim();
-	                	Trader t;
-	                    if (traderType.equals("Retail")) {
-	                    	t = new TraderRetail(traderTitle);
-	                    } else {
-	                    	t = new TraderInstitutional(traderTitle);
-	                    }
-	                    if (accType.equals("Basic")) {
-	                    	accounts.addAccount(new AccountBasic(t,initBalance));
-	                    } else {
-	                    	accounts.addAccount(new AccountPro(t,initBalance));
-	                    }
-	                    if (tradingStyle.equals("Conservative")) {
-	                    	traders.add(new TradingAgentConservative(t,this,newsDesk));
-	                    } else {
-	                    	traders.add(new TradingAgentAggressive(t,this,newsDesk));
-	                    }
-	                    
-	                } else {
-	                    System.err.println("Skipping malformed line (two few attributes): " + line);
-	                }
-	            }
-	        } catch (IOException e) {
-	            e.printStackTrace();
-	        }
+				while ((line = br.readLine()) != null) {
+					if (isFirstLine) {
+						isFirstLine = false;
+						continue;
+					}
+					String[] parts = line.split(",", -1); // Split by comma
+					if (parts.length >= 5) {
+						String traderTitle = parts[0].trim();
+						String traderType = parts[1].trim();
+						String accType = parts[2].trim();
+						long initBalance = Long.parseLong(parts[3].trim());
+						String tradingStyle = parts[4].trim();
+						Trader t;
+						if (traderType.equals("Retail")) {
+							t = new TraderRetail(traderTitle);
+						} else {
+							t = new TraderInstitutional(traderTitle);
+						}
+						if (accType.equals("Basic")) {
+							accounts.addAccount(new AccountBasic(t,initBalance));
+						} else {
+							accounts.addAccount(new AccountPro(t,initBalance));
+						}
+						traders.add(agentFactory.createAgent(traderType, tradingStyle, t, this, newsDesk));
+
+					} else {
+						System.err.println("Skipping malformed line (two few attributes): " + line);
+					}
+				}
+			} catch (IOException e) {
+				e.printStackTrace();
+			}
 		}
 		
 	    /**
